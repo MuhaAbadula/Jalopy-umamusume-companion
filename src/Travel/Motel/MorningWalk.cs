@@ -61,6 +61,14 @@ namespace UmamusumeCompanion
                 new Vector3(3.689f, -1.750f, 0.168f), new Vector3(7.025f, -1.750f, 0.168f),
             };
 
+            internal static Vector3 EntranceWaitPoint(MotelLogicC motel)
+            {
+                var lobby = motel.lobbyNode;
+                if (lobby.parent && (lobby.localPosition - FloorPlan[5]).sqrMagnitude < 0.01f)
+                    return lobby.parent.TransformPoint(FloorPlan[3]);
+                return lobby.position;
+            }
+
             static readonly int EnterCar = Animator.StringToHash("Base Layer.Uncle_Enter_Car");
             static MorningWalk current;
             internal static bool IsWalking(CompanionDriver d) => current != null && current.driver == d;
@@ -109,9 +117,7 @@ namespace UmamusumeCompanion
             internal static void CenterWalkingPose(CompanionDriver driver, bool inCar)
             {
                 if (!IsWalking(driver) || inCar || current.hips == null || current.body == null || !current.body.enabled) return;
-                var root = driver.transform;
-                current.hips.position -= Vector3.ProjectOnPlane(current.hips.position - root.position, root.up);
-                driver.hipOffSet = false;
+                driver.CenterOverController();
             }
 
             MorningWalk(CompanionDriver d, MotelLogicC motel)

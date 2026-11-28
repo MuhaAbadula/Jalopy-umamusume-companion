@@ -56,7 +56,6 @@ namespace UmamusumeCompanion
         /// <summary>Phase and weight of the v5 walk; called from UpdateWalk.</summary>
         void UpdateWalk2(float dt, bool inCar)
         {
-            if (legL == null) { legL = MakeLeg("L"); legR = MakeLeg("R"); }
             if (legL == null || legR == null || dt <= 0f) { walkW = 0f; return; }
             Vector3 up = transform.up;
             Vector3 fwd = Vector3.ProjectOnPlane(transform.forward, up).normalized;
@@ -75,7 +74,7 @@ namespace UmamusumeCompanion
                 // calm walk at its own speed, brisk walk at its own: in between, a mix (both in step, see Gestures)
                 float vs = gestures.WalkNaturalSpeed(false), vf = gestures.WalkNaturalSpeed(true);
                 float vlu = rootSpeed / Mathf.Max(1e-3f, LegUnit());
-                float bt = vf > vs + 0.01f ? Mathf.Clamp01((vlu - vs) / (vf - vs)) : 0f;
+                float bt = gestures.RunMode ? 1f : vf > vs + 0.01f ? Mathf.Clamp01((vlu - vs) / (vf - vs)) : 0f;
                 gestures.WalkBlend = Mathf.Lerp(gestures.WalkBlend, bt, 1f - Mathf.Exp(-dt / 1.0f));
             }
             float yaw = Vector3.SignedAngle(lastRootFwd, fwd, up) / dt;
@@ -85,7 +84,8 @@ namespace UmamusumeCompanion
             lastRootFwd = fwd;
 
             float ws = animator != null ? animator.GetFloat("walkSpeed") : 0f;
-            bool allowed = OwnWalk && !inCar && seatBlend <= 0f && (life == null || life.Enabled) && bedW <= 0f && !InBed();
+            bool allowed = (gestures.RunMode || (OwnWalk && (life == null || life.Enabled))) &&
+                !inCar && seatBlend <= 0f && bedW <= 0f && !InBed();
             // hysteresis: start above 0.15 legs/s, stop only after 0.35 s below 0.08 (a speed dip used to start the
             // stop, fade towards the stance and pick the walk up again: a hitch every few steps)
             bool fastNow = rootSpeed > 0.15f * walkLegLen && (ws > 0.1f || rootSpeed > 0.4f * walkLegLen);
@@ -236,6 +236,15 @@ namespace UmamusumeCompanion
             return best < float.MaxValue;
         }
 
+        // ExitCar leaves an offset in the host animation. Keep the visible runner
+        // above the same capsule whose clearance the roadside planner measured.
+        void CenterOverController()
+        {
+            if (hipLink == null) return;
+            hipLink.Girl.position -= Vector3.ProjectOnPlane(hipLink.Girl.position - transform.position, transform.up);
+            hipOffSet = false;
+        }
+
         /// <summary>Her standing hip height above the floor: learned, else Uma proportions of thigh + shin.</summary>
         float StandHip() { return hipAbove > 0f ? hipAbove : 1.2f * walkLegLen; }
 
@@ -293,7 +302,8 @@ namespace UmamusumeCompanion
             }
             {
                 float cur = Vector3.Dot(hipLink.Girl.position, up) - g;
-                hipLink.Girl.position += up * ((hipH + hipDy * BobGain * leg - cur) * w);
+                float bob = gestures.RunMode ? 1f : BobGain;
+                hipLink.Girl.position += up * ((hipH + hipDy * bob * leg - cur) * w);
             }
 
             // her weight shifts onto the standing foot: the clip's sideways and forward hip sway (feet stay pinned)
@@ -302,7 +312,8 @@ namespace UmamusumeCompanion
             if (sr != 0f || sf != 0f)
             {
                 Quaternion gf = WalkFrame();
-                hipLink.Girl.position += (gf * Vector3.right * sr * SwayGain + gf * Vector3.forward * sf * SwayGain) * leg * w;
+                float sway = gestures.RunMode ? 1f : SwayGain;
+                hipLink.Girl.position += (gf * Vector3.right * sr + gf * Vector3.forward * sf) * (sway * leg * w);
             }
 
             UpdateSteps(cl, cr, w);

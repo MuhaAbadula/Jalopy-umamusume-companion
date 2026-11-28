@@ -66,13 +66,7 @@ namespace UmamusumeCompanion
         }
     }
 
-    /// <summary>
-    /// Task 17: in-game debug panel (toggle "DebugPanel" in the settings, Ctrl + key "DebugPanelKey", default F4).
-    /// Buttons jump straight to test situations: the motel lot, a real bed sleep (BedLogicC.Trigger, so the real morning
-    /// runs), a night drive, triggers, the old debug keys, time. Every press logs "[Umamusume companion] Debug: <button> -> result".
-    /// While open the cursor is free, mouse look and world clicks are off.
-    /// </summary>
-    public class DebugPanel : MonoBehaviour
+    public partial class DebugPanel : MonoBehaviour
     {
         public static bool Allowed;
         public static bool IsOpen { get { return inst != null && inst.open; } }
@@ -91,12 +85,17 @@ namespace UmamusumeCompanion
         DragRigidbodyC drag;
         bool mlPlayerWas, mlCamWas, dragWas, lockWas;
 
+        CursorLockMode previousCursorLock;
+        bool previousCursorVisible;
+
         void Awake()
         {
             inst = this;
             Application.logMessageReceived += OnLog;
-
+            ConnectRoadside();
         }
+
+        void OnDisable() { Close(); }
 
         void OnDestroy()
         {
@@ -107,7 +106,7 @@ namespace UmamusumeCompanion
         static void OnLog(string msg, string stack, LogType type)
         {
             if (msg == null || !msg.StartsWith("[Umamusume companion]") || msg.StartsWith("[Umamusume companion] Debug:")) return;
-            lastLog = msg.Substring(11).Trim();
+            lastLog = msg.Substring("[Umamusume companion]".Length).Trim();
         }
 
         public void Toggle()
@@ -119,6 +118,9 @@ namespace UmamusumeCompanion
         void Open()
         {
             if (Camera.main == null) return;
+            if (closeRoadside != null) closeRoadside();
+            previousCursorLock = Cursor.lockState;
+            previousCursorVisible = Cursor.visible;
             open = true;
             var cam = Camera.main.gameObject;
             var player = cam.transform.parent != null ? cam.transform.parent.gameObject : null;
@@ -149,8 +151,8 @@ namespace UmamusumeCompanion
             mlCamWas = mlPlayerWas = dragWas = false;
             var mm = MainMenuC.Global;
             if (mm != null && lockWas) mm.lockCursor = true;
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+            Cursor.lockState = previousCursorLock;
+            Cursor.visible = previousCursorVisible;
         }
 
         static void FreeCursor()
@@ -172,93 +174,6 @@ namespace UmamusumeCompanion
         }
 
         // ------------------------------------------------------------ GUI
-        Vector2 scroll;
-
-        void OnGUI()
-        {
-            if (!open) return;
-            float s = Mathf.Max(1f, Screen.height / 900f);
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(s, s, 1f));
-            float w = 600f, h = Mathf.Min(Screen.height / s - 40f, 660f);
-            GUILayout.BeginArea(new Rect(20f, 20f, w, h), GUI.skin.box);
-            GUILayout.Label("Umamusume companion debug  (Ctrl+" + KeyName() + " closes)");
-            GUILayout.Label(status);
-            GUILayout.Label(status2);
-            if (!string.IsNullOrEmpty(result)) GUILayout.Label("> " + result);
-            scroll = GUILayout.BeginScrollView(scroll);
-            if (Trust.Here)
-            {
-                GUILayout.Label(Trust.Status);
-                Row(B("Trust -1", () => Trust.DebugStep(-1), false), B("Trust +1", () => Trust.DebugStep(1), false));
-            }
-
-            if (CharFeatures.Has("boot_snack"))
-            {
-                GUILayout.Label("Oguri Cap");
-                Row(B("Preview snack (no food needed)", () => TestSnack(true), false),
-                    B("Eat 1 packet from boot", () => TestSnack(false), false));
-            }
-            GUILayout.Label("Motel");
-            Row(B("To the motel now", ToMotel, true), B("Sleep in the motel bed now", SleepNow, true));
-            GUILayout.Label("Morning shopping (Nice Nature)");
-            Row(B("Inspect supplies / prices", () => D(d => d.ShopPreview(FindMotel(d.GetComponent<UncleLogicC>()))), false),
-                B("Buy morning supplies", () => D(d => d.BuyMorningSupplies(FindMotel(d.GetComponent<UncleLogicC>()))), true));
-            Row(B("Purchase receipt", () => D(d => d.ShopStatus), false),
-                B("Balance checks", ShoppingRules.Checks, false));
-            GUILayout.Label("Night and doze");
-            Row(B("Night drive now (23:00, doze ready)", NightDrive, false), B("Doze now / wake", () => D(d => d.DozeKey()), false));
-            GUILayout.Label("Triggers");
-            Row(B("Thunder", Thunder, false), B("Pothole", Pothole, false), B("Light crash", Crash, false), B("Route talk", RouteTalk, false), B("Return talk now", ReturnTrip.DebugNow, false));
-            Row(B("Spawn roadside crate", SpawnRoadsideCrate, false));
-            GUILayout.Label("Her");
-            Row(B("G outing", Outing, false), B("Follow on/off", () => D(d => d.ToggleFollow()), false),
-                B("Test gesture", () => D(d => { string g = d.PlayGesture(null); return g != null ? "gesture " + g : "no gesture clips"; }), false),
-                B("Lean on door", () => D(d => { d.ToggleLean(); return "lean toggled (window must be open)"; }), false));
-            Row(B("Put her in her seat", () => D(d => d.DebugSeat("debug panel")), false));
-            GUILayout.Label("Pranks (Sweep)");
-            int built = Life.Current != null ? Life.Current.PranksBuilt : 0;
-            Row(B(built == 0 ? "Prank now (no pranks yet: tasks 38+)" : "Prank now (" + built + " built, in turn)", () => Life.Current != null ? Life.Current.DebugPrank() : "she is not here", false),
-                B("Radio trick now", () => Life.Current != null ? Life.Current.DebugRadioTrick() : "she is not here", false));
-            Row(B("Reach test (next cab target)", () => Life.Current != null ? Life.Current.DebugReach() : "she is not here", false));
-            GUILayout.Label("Experiments (Tachyon)");
-            Row(B("Potion effect now (in turn)", () => D(d => d.DebugPotion()), false), B("Stop effect", CompanionDriver.DebugStopFx, false),
-                B("Offer a vial now", () => D(d => d.DebugOffer()), false), B("Journal summary", () => D(d => d.ExpSummaryNow()), false));
-            Row(B("Additive: arm (A1..A3 in turn)", () => D(d => d.DebugAddonArm()), false), B("Additive: pour now", () => D(d => d.DebugAddonNow()), false),
-                B("Additive: off", () => D(d => d.DebugAddonStop()), false));
-            GUILayout.Label("Souvenirs (" + Souvenirs.Count + " on the dash)");
-            Row(B("Souvenir now", Souvenirs.DebugNow, false), B("Remove souvenirs", Souvenirs.DebugRemove, false));
-            if (Souvenirs.Here)
-                Row(B("Queue all 6 souvenirs", Souvenirs.DebugQueueAll, false));
-            if (Luck.Mine)
-            {
-                GUILayout.Label("Fortune");
-                Row(B("Fortune now (new draw)", () => D(d => d.FortuneDebugRedraw()), false), B("Next luck level", () => D(d => d.FortuneDebugCycle()), false));
-                Row(B("Border: luck roll now", LuckBorder.DebugRoll, false));
-            }
-            else
-            {
-                GUILayout.Label("Fortune (not this character)");
-                Func<string> no = () => Luck.NotMine;
-                Row(B("Fortune now (not this character)", no, false), B("Next luck level (not this character)", no, false));
-                Row(B("Border: luck roll (not this character)", no, false));
-            }
-            GUILayout.Label("Time and radio");
-            Row(B("+1 h", () => AddHour(), false), B("6:00", () => SetTime(6), false), B("23:00", () => SetTime(23), false),
-                B("Radio on + head bob", RadioBob, false), B("Uma FM: next track", UmaFm.DebugNext, false));
-            Row(B("News after this song", News.DebugArm, false), B("Reset heard news", News.DebugResetHeard, false));
-            GUILayout.Label("Trip");
-            Row(B("Short trip + engine (Ctrl+F10)", () => { Owner.ShortTrip(); return "see the console"; }, false),
-                B("Next town by reload (Ctrl+F9)", () => { Owner.JumpToNextTown(); return "see the console"; }, true));
-            Row(B("Road spot probe", RoadSpots.DebugProbe, false));
-            GUILayout.Label("Japan road (test, task 58: Japanese look)" + (JapanRoad.Armed ? ": ARMED for the next leg" : ""));
-            Row(B(JapanRoad.Armed ? "Japanese segment next leg (armed: click to disarm)" : "Japanese segment next leg", JapanRoad.DebugArm, false),
-                B("Show segment nodes", JapanRoad.DebugShowNodes, false));
-
-            GUILayout.EndScrollView();
-            if (GUILayout.Button("Close")) Close();
-            GUILayout.EndArea();
-        }
-
         string KeyName()
         {
             try { return Owner != null ? Owner.PanelKey().ToString() : "F4"; }
@@ -267,13 +182,13 @@ namespace UmamusumeCompanion
 
         struct Btn { public string Label; public Func<string> Act; public bool CloseFirst; }
 
-        static Btn B(string label, Func<string> act, bool closeFirst) { return new Btn { Label = label, Act = act, CloseFirst = closeFirst }; }
+        static Btn B(string en, string ru, Func<string> act, bool closeFirst = false) { return new Btn { Label = GameText.Choose(en, ru), Act = act, CloseFirst = closeFirst }; }
 
         void Row(params Btn[] bs)
         {
             GUILayout.BeginHorizontal();
             foreach (var b in bs)
-                if (GUILayout.Button(b.Label)) Press(b);
+                if (GUILayout.Button(b.Label, buttonStyle, GUILayout.Width(buttonWidth), GUILayout.MinHeight(30))) Press(b);
             GUILayout.EndHorizontal();
         }
 
@@ -284,6 +199,7 @@ namespace UmamusumeCompanion
             try { r = b.Act() ?? "done"; }
             catch (Exception e) { r = "failed: " + e.Message; Debug.LogError("[Umamusume companion] Debug: " + b.Label + " failed: " + e); }
             result = b.Label + ": " + r;
+            if (!open) noticeUntil = Time.unscaledTime + 5f;
             Debug.Log("[Umamusume companion] Debug: " + b.Label + " -> " + r);
             try { JaLoader.Console.Log(CompanionStorage.ModId, "Debug: " + result); } catch (Exception) { }
             RefreshStatus();
@@ -300,7 +216,7 @@ namespace UmamusumeCompanion
         static string D(Func<CompanionDriver, string> f)
         {
             var d = Drv();
-            return d != null ? f(d) : "she is not here (no CompanionDriver)";
+            return d != null ? f(d) : Missing();
         }
 
         string TestSnack(bool preview)
@@ -485,13 +401,17 @@ namespace UmamusumeCompanion
             var car = CarRoot();
             if (u == null || rg == null || cl == null || car == null) return "not in the game world";
             if (MainMenuC.Global != null && MainMenuC.Global.restrictPause) return "busy, a game sequence runs (sleep, border...)";
-            var m = FindMotel(u);
+            var driver = u.GetComponent<CompanionDriver>();
+            bool solo = driver && driver.SoloTrip;
+            if (solo && driver.OutingState == CompanionDriver.Out.Exiting)
+                return GameText.Choose("Wait for Suzuka to close the door.", "Дождись, пока Сузука закроет дверь.");
+            var m = solo ? driver.ArrivalMotel(rg) : FindMotel(u);
+            if (solo && !m) return GameText.Choose("The arrival town is still loading. Drive towards it and retry.",
+                "Следующий город ещё не загружен. Проедь дальше по маршруту и повтори перенос.");
             if (m == null) return "no motel loaded (drive on until the next town, or load a save)";
             var bed = RoomBed(m);
-            string eve = EveningState(m, bed, rg, u);
-
-            // her into the seat first: the game parents her to the car, so she rides along
-            string her = D(d => d.DebugSeat("to the motel"));
+            string eve = solo ? null : EveningState(m, bed, rg, u);
+            string her = solo ? null : D(d => d.DebugSeat("to the motel"));
 
             Transform spot = bed != null && bed.carLoadTransform != null ? bed.carLoadTransform : m.parkingTrigger != null ? m.parkingTrigger.transform : null;
             if (spot == null) return "the motel has no parking spot";
@@ -512,6 +432,8 @@ namespace UmamusumeCompanion
                 you = "you stand at your door";
             }
             Debug.Log("[Umamusume companion] Debug: motel " + m.transform.root.name + " room " + m.roomNumber + ", car at " + spot.position.ToString("F1") + ", route level " + rg.routeLevel);
+            if (solo) return GameText.Choose("Parked at the arrival motel. Walk to the entrance to meet Suzuka.",
+                "Машина у мотеля в следующем городе. Подойди ко входу, чтобы встретить Сузуку.");
             return "car parked at the motel (room " + (m.roomNumber + 1) + "), " + you + "; her: " + her + (eve != null ? "; " + eve : "");
         }
 
@@ -708,7 +630,7 @@ namespace UmamusumeCompanion
             var mh = JaLoader.ModHelper.Instance;
             if (mh == null) return "no JaLoader ModHelper";
             mh.TimeSet(hour, minute);
-            return "time " + hour + ":" + minute.ToString("00");
+            return GameText.Choose("Time ", "Время ") + hour.ToString("00") + ":" + minute.ToString("00");
         }
 
         static string AddHour()
@@ -731,12 +653,12 @@ namespace UmamusumeCompanion
                 string lv = rg != null ? rg.routeLevel + (rg.drivingTowardsHome ? " home" : " east") : "?";
                 var d = Drv();
                 string her = d != null ? d.DebugState() : "-";
-                string luck = !Luck.Mine ? "n/a (not this character)"
+                string luck = !Luck.Mine ? ""
                     : (Luck.Pending ? "pending" : Luck.Level.ToString("+0;-0;0")) + " (day " + Luck.Day + ")";
-                status = "v" + (Owner != null ? Owner.ModVersion : "?") + "  time " + time + "  route " + lv + "  her: " + her + "  luck " + luck + "  radio: " + UmaFm.Status() + ", " + News.Status();
+                status = time + "    " + GameText.Choose("Route ", "Маршрут ") + lv + "    " + her + (Luck.Mine ? "    " + luck : "");
                 string ll = lastLog.Length > 80 ? lastLog.Substring(0, 80) + "..." : lastLog;
                 string jr = JapanRoad.Status();
-                status2 = (jr.Length > 0 ? jr + "  " : "") + "last: " + ll;
+                status2 = UmaFm.Status() + ", " + News.Status() + "\n" + (jr.Length > 0 ? jr + "\n" : "") + ll;
             }
             catch (Exception e) { status = "status failed: " + e.Message; }
         }

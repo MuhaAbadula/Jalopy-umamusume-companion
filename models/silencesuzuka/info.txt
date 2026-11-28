@@ -4,4 +4,4 @@ name_acc=Сайленс Судзуку
 height_m=1.61
 body_scale=1.04
 voice_pitch=1.0
-features=seated_tail,souvenirs
+features=seated_tail,souvenirs,road_run

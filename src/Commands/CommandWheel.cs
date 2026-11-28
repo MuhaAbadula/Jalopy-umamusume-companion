@@ -74,11 +74,13 @@ namespace UmamusumeCompanion
         static bool AllowLook() => active == null;
         public override void OnSettingsReset() { key = GetPrimaryKeybind("Wheel"); }
 
-        static bool Playing()
+        static bool Playing() => InPlayableScene() && (JaLoader.Console.Instance == null || !JaLoader.Console.Instance.Visible);
+
+        static bool InPlayableScene()
         {
             var menu = MainMenuC.Global;
             return Application.isFocused && Time.timeScale > 0f && menu != null && menu.isPaused == 0 &&
-                   !CompanionMod.PanelIsOpen && (JaLoader.Console.Instance == null || !JaLoader.Console.Instance.Visible) &&
+                   !CompanionMod.PanelIsOpen &&
                    (menu.map == null || !menu.map.GetComponent<MapLogicC>().isBookOpen);
         }
 
@@ -191,7 +193,11 @@ namespace UmamusumeCompanion
         void OnGUI()
         {
             bool open = active == this;
-            if (Event.current.type != EventType.Repaint || (!open && (notice == null || Time.unscaledTime >= noticeUntil))) return;
+            if (Event.current.type != EventType.Repaint) return;
+            string runHint = driver ? driver.RunHint : null;
+            string message = runHint ?? (driver ? driver.LapHint : null);
+            if (message == null && Time.unscaledTime < noticeUntil) message = notice;
+            if (!open && message == null) return;
             if (label == null) label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter,
                 fontStyle = FontStyle.Bold, padding = new RectOffset(), wordWrap = false };
             float radius = Radius;
@@ -249,12 +255,13 @@ namespace UmamusumeCompanion
                 GUI.color = Color.white;
                 Text(center, radius * 0.55f, radius * 0.25f, GameText.Choose("UMA", "УМА"), font + 2, Paper);
             }
-            string hint = !open ? notice : selected < 0
+            string hint = !open ? message : selected < 0
                 ? GameText.Choose("Release in the centre to cancel", "Отпусти в центре для отмены")
                 : reasons[selected] ?? string.Format(GameText.Choose("Release {0} to give the command", "Отпусти {0}, чтобы дать команду"), key);
             label.fontSize = font;
             float w = Mathf.Min(Screen.width - 12f, label.CalcSize(new GUIContent(hint)).x + 44f);
             var hintCenter = center + Vector2.up * (radius * 1.07f + font * 1.4f);
+            if (!open && driver && (runHint != null || driver.LapHint != null)) hintCenter.y = Screen.height * 0.64f;
             var plate = new Rect(hintCenter.x - w / 2, hintCenter.y - font, w, font * 2);
             Paint(plate, Ink);
             Paint(new Rect(plate.x + 2, plate.y + 2, plate.width - 4, plate.height - 4), Enamel);

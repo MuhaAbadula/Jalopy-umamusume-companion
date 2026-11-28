@@ -47,7 +47,10 @@ namespace UmamusumeCompanion
         public string Face { get { return cur != null ? cur.Face : null; } }
         public bool Playing { get { return cur != null; } }
         public int Count { get { return clips.Count; } }
-        Clip walk, walkFast;
+        Clip walk, briskWalk, run;
+        public bool RunMode;
+        public bool HasRun => run != null && run.Cycle > 0f;
+        Clip walkFast => RunMode ? run : briskWalk;
         /// <summary>v0.24.4: 0 = the calm walk, 1 = the brisk one ("walk_fast"); set by the driver from her speed.</summary>
         public float WalkBlend;
         float B { get { return walkFast != null && walk != null && walk.Cycle > 0f && walkFast.Cycle > 0f ? Mathf.Clamp01(WalkBlend) : 0f; } }
@@ -232,7 +235,8 @@ namespace UmamusumeCompanion
                 {
                     var c = Load(f, bones, rests);
                     if (c == null) continue;
-                    if (c.Kind == 1 && c.Name == "walk_fast") walkFast = c;
+                    if (c.Kind == 1 && c.Name == "run") run = c;
+                    else if (c.Kind == 1 && c.Name == "walk_fast") briskWalk = c;
                     else if (c.Kind == 1) { if (walk == null || c.Name == "walk") walk = c; }
                     else if (c.Kind == 2) idles.Add(c);
                     else if (c.Kind == 3) beds.Add(c);

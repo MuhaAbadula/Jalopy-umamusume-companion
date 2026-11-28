@@ -26,6 +26,7 @@ namespace UmamusumeCompanion
         public string Unavailable(Command cmd)
         {
             if (!Present) return Absent;
+            if (driver.SoloTrip) return CompanionDriver.SoloMessage;
             if (CompanionDriver.MorningWalk.IsWalking(driver) && !actor.readyToBoard)
                 return GameText.Choose("She's walking to the car", "Ума идёт к машине");
             var state = driver.OutingState;
@@ -33,6 +34,8 @@ namespace UmamusumeCompanion
             if (state == CompanionDriver.Out.Boarding || actor.readyToBoard)
                 return GameText.Choose("She's getting into the car", "Ума садится в машину");
             if (driver.MornHolding) return GameText.Choose("She's waiting in the motel room", "Ума ждёт в номере");
+            if (driver.RunActive && cmd != Command.Board)
+                return GameText.Choose("Call Suzuka back with Get in", "Чтобы отозвать Сузуку, выбери «Зайди в машину»");
             bool seated = state == CompanionDriver.Out.InCar && actor.isSat;
             bool outside = state == CompanionDriver.Out.Follow || state == CompanionDriver.Out.Wait;
             bool fetching = driver.Fetching;

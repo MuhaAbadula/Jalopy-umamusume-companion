@@ -104,6 +104,7 @@ namespace UmamusumeCompanion
 
         public string FetchKey()
         {
+            if (RunActive) return "Suzuka is out for a run.";
             if (fetching) return "Already fetching a crate.";
             var u = OutU();
             if (Time.timeScale == 0 || u == null || u.carLogic == null ||

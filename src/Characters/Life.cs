@@ -1561,6 +1561,7 @@ namespace UmamusumeCompanion
             PosePranks(dt);
             SouvenirPose();   // task 47: the item on her fingertips
             MornPose();
+            PoseRunWave();
             FortPose();
 
             // eyes: at the look target (player while talking), with saccades

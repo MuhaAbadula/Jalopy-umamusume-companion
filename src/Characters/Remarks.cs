@@ -16,7 +16,8 @@ namespace UmamusumeCompanion
         readonly Dictionary<string, Dictionary<string, List<string>>> byLang = new Dictionary<string, Dictionary<string, List<string>>>();
         readonly Dictionary<string, string> last = new Dictionary<string, string>();
         readonly Dictionary<string, List<string>> bags = new Dictionary<string, List<string>>();
-        public bool Busy { get; private set; }
+        public bool Busy => SpeakingText != null;
+        internal string SpeakingText { get; private set; }
         public int Count { get; private set; }
 
         public Remarks(string dir, string prefix = "remarks_")
@@ -79,7 +80,7 @@ namespace UmamusumeCompanion
         /// <summary>Would a remark show right now (same checks as Say).</summary>
         public bool CanSay(UncleLogicC u)
         {
-            if (Doze.Muted || Busy || u == null || u.isTalking || u.restrictTalk || u.uncleAtHome || u.dialogueHolder == null) return false;
+            if (Doze.Muted || Busy || CompanionDriver.RunningAlone(u) || u == null || u.isTalking || u.restrictTalk || u.uncleAtHome || u.dialogueHolder == null) return false;
             var label = u.dialogueHolder.GetComponent<UILabel>();
             return label != null && string.IsNullOrEmpty(label.text);
         }
@@ -87,7 +88,7 @@ namespace UmamusumeCompanion
         public IEnumerator Say(UncleLogicC u, string text)
         {
             if (Busy || u == null || string.IsNullOrEmpty(text)) { Skip("busy or no text"); yield break; }
-            if (Doze.Muted) { Skip("dozing"); yield break; }
+            if (Doze.Muted || CompanionDriver.RunningAlone(u)) { Skip("unavailable"); yield break; }
             if (u.isTalking || u.restrictTalk || u.uncleAtHome || u.director == null || u.dialogueHolder == null)
             {
                 Skip("game state: talking=" + u.isTalking + " restrictTalk=" + u.restrictTalk + " atHome=" + u.uncleAtHome);
@@ -103,7 +104,7 @@ namespace UmamusumeCompanion
                 yield break;
             }
 
-            Busy = true;
+            SpeakingText = text;
             dir.BubbleOn(u.mouth, u.characterName);
             ds.word = text;
             u.textFinished = false;
@@ -118,7 +119,7 @@ namespace UmamusumeCompanion
                 t += Time.deltaTime;
                 yield return null;
             }
-            if (u.isTalking) { Busy = false; yield break; } // the game took the bubble over
+            if (u.isTalking) { SpeakingText = null; yield break; } // the game took the bubble over
             if (an != null) an.SetBool("talking", false);
             u.StartCoroutine("StopInputRestrict");             // the typewriter blocks picking things up while it types
             float hold = 1.8f + text.Length * 0.03f;
@@ -133,7 +134,7 @@ namespace UmamusumeCompanion
                 }
                 dir.BubbleOff();
             }
-            Busy = false;
+            SpeakingText = null;
         }
     }
 }

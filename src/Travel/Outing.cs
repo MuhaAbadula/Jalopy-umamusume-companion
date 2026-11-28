@@ -83,7 +83,7 @@ namespace UmamusumeCompanion
         }
 
         /// <summary>Why she can't get out right now (null = she can).</summary>
-        string ExitBlocked(UncleLogicC u)
+        string ExitBlocked(UncleLogicC u, bool allowCurrentRemark = false)
         {
             if (u.uncleAtHome || u.uncleGoneForever) return "not on a trip with you";
             if (!u.isSat || !InCar()) return "not in the car";
@@ -95,7 +95,7 @@ namespace UmamusumeCompanion
             if (!u.hasGivenEngineRepairTutorial && u.engineRepairTutorialState > 0 && u.engineRepairTutorialState != 11) return "repair tutorial";
             var ai = GetComponent<AIPath>();
             if (ai != null && ai.target != null && ai.target == u.bonnetNode) return "repair tutorial";
-            if (BubbleShown(u)) return "talking";
+            if (!allowCurrentRemark && BubbleShown(u)) return "talking";
             if (u.isTalking)   // the game's flag sticks sometimes (a cut-off line); only the bubble counts
                 Debug.Log("[Umamusume companion] outing: isTalking stuck (dialogue '" + u.dialogueConvoItem + "', interrupt '" +
                           u.interruptConvoItem + "', queue " + u.textQueue.Count + "), ignored");
@@ -109,6 +109,9 @@ namespace UmamusumeCompanion
             var u = OutU();
             if (u == null) return "no uncle";
             var ai = GetComponent<AIPath>();
+            if (SoloTrip) return SoloMessage;
+            if (RunActive && outState == Out.Exiting) return "Outing: busy (Exiting).";
+            if (RunActive) { StartBoarding(u, "runner recalled"); return "Suzuka is coming back."; }
             if (fetching) return "Fetching a crate.";
             switch (outState)
             {
@@ -148,26 +151,73 @@ namespace UmamusumeCompanion
             outState = Out.Exiting;
             Debug.Log("[Umamusume companion] outing: she gets out");
             var an = GetComponent<Animator>();
-            var door = u.uncleDoorTrigger;
+            bool running = roadRun == RunPhase.Leaving;
+            bool driverExit = running && runDriverDoor;
+            var door = driverExit ? u.carLogic.GetComponent<CarLogicC>().leftDoor : u.uncleDoorTrigger;
+            var doorLogic = door ? door.GetComponent<DoorLogicC>() : null;
+            bool openDoor = doorLogic && (!running || !doorLogic.open);
+            if (running)
+            {
+                runExitStart = uHip ? uHip.position : door.transform.position;
+                Vector3 across;
+                RunExit(u, out across);
+                runExitDoor = RunVerge.DoorOpening(door.transform.parent.position, across);
+                runExitTime = float.PositiveInfinity;
+            }
             transform.parent = null;
-            an.SetBool("enterCar", false);
-            an.SetBool("exitCar", true);
             u.readyToBoard = false;
             u.isSat = false;
-            if (door != null)
+            if (openDoor)
             {
-                door.GetComponent<DoorLogicC>().isBroken = false;
-                door.GetComponent<DoorLogicC>().open = false;
+                if (!driverExit) doorLogic.isBroken = false;
+                doorLogic.open = false;
                 door.SendMessage("Trigger");
             }
             if (line != null) OutSay(line);   // task 87: the pour has its own line
-            yield return new WaitForSeconds(4f);
-            if (door != null) door.SendMessage("Trigger");
+            if (running && doorLogic)
+            {
+                // Keep the body inside until the native opening tween has cleared the seat.
+                float deadline = Time.time + 1.8f;
+                while (doorLogic && Time.time < deadline &&
+                    Quaternion.Angle(door.transform.parent.localRotation, Quaternion.Euler(doorLogic.xyzOpen)) > 2f)
+                    yield return null;
+                if (!doorLogic || !doorLogic.open ||
+                    Quaternion.Angle(door.transform.parent.localRotation, Quaternion.Euler(doorLogic.xyzOpen)) > 2f)
+                {
+                    EndRoadRun();
+                    startRestWhenSeated = false;
+                    WarpIn(u, "run exit interrupted");
+                    yield break;
+                }
+            }
+            an.SetBool("enterCar", false);
+            an.SetBool("exitCar", true);
+            runExitTime = Time.time;
+            yield return new WaitForSeconds(running ? RunExitDuration : 4f);
+            if (doorLogic && doorLogic.open)
+            {
+                door.SendMessage("Trigger");
+                // DoorClosed clears open when the hinge has actually finished moving.
+                while (running && doorLogic && doorLogic.open) yield return null;
+            }
             an.SetBool("exitCar", false);
-            RaycastHit hit;
-            if (door != null && UnityEngine.Physics.Raycast(new Ray(door.transform.position, -Vector3.up), out hit) && hit.distance < 1f)
-                transform.localPosition += new Vector3(0f, 1f - hit.distance, 0f);
-            transform.localPosition += new Vector3(0f, 0.5f, 0f);
+            if (running && runPath.Count > 0)
+            {
+                var controller = GetComponent<CharacterController>();
+                savedRunRadius = controller.radius;
+                controller.radius = RunRadius / Mathf.Abs(transform.lossyScale.x);
+                transform.position = runPath[0] + Vector3.up * 0.15f;
+                transform.rotation = Quaternion.LookRotation(Flat(runPath[1] - runPath[0]));
+                CenterOverController();
+                lastFrame = -1;
+            }
+            else
+            {
+                RaycastHit hit;
+                if (door != null && UnityEngine.Physics.Raycast(new Ray(door.transform.position, -Vector3.up), out hit) && hit.distance < 1f)
+                    transform.localPosition += new Vector3(0f, 1f - hit.distance, 0f);
+                transform.localPosition += new Vector3(0f, 0.5f, 0f);
+            }
             GetComponent<CharacterController>().enabled = true;
             if (u.carNavBlocker != null)
             {
@@ -200,6 +250,8 @@ namespace UmamusumeCompanion
 
         internal void StartBoarding(UncleLogicC u, string why)
         {
+            if (SoloTrip) return;
+            EndRoadRun();
             Debug.Log("[Umamusume companion] outing: back to the car (" + why + ")");
             outState = Out.Boarding;
             boardAt = Time.time;
@@ -422,13 +474,20 @@ namespace UmamusumeCompanion
                 if (remarks != null && remarks.CanSay(u)) { OutSay("out_left"); outLeftSayAt = -1f; }
                 else if (Time.time > outLeftSayAt + 60f) outLeftSayAt = -1f;
             }
-            if (MornHolding || outState == Out.InCar || outState == Out.Exiting) { followLast = null; return; }
+            if (SoloTrip && (roadRun == RunPhase.Away || roadRun == RunPhase.AtMotel))
+            {
+                UpdateSoloMotel(u);
+                return;
+            }
+            if (MornHolding || outState == Out.InCar) { EndRoadRun(); followLast = null; return; }
+            if (outState == Out.Exiting) { followLast = null; return; }
 
             // the game took her somewhere itself (motel, morning, gone for good)
             if (InCar() || u.uncleGoneForever || u.uncleAtHome || (animator != null && animator.GetBool("bedTime")))
             {
                 outState = Out.InCar;
                 direct = false;
+                EndRoadRun();
                 EndFetch();
                 if (pouring) EndPour(null, "she is in the car again", false);
                 Debug.Log("[Umamusume companion] outing: in the car again");
@@ -443,6 +502,7 @@ namespace UmamusumeCompanion
             float toCar = u.uncleCarTransform != null ? Vector3.Distance(transform.position, u.uncleCarTransform.position) : 0f;
 
             if (outState == Out.Follow || outState == Out.Wait) FixMotelTarget(u);
+            if (RunActive) { TickRoadRun(u); return; }
             if (pouring) { UpdatePour(u, dt); return; }   // task 87
             if (fetching) { UpdateFetch(u, dt); return; }
             if (outState == Out.Follow) OutFollowTarget();

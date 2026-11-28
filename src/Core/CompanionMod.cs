@@ -18,7 +18,7 @@ namespace UmamusumeCompanion
         public override string ModName => "Umamusume companion";
         public override string ModAuthor => "Osobl";
         public override string ModDescription => "Travel with an Umamusume companion. Use the command wheel to ask her to follow, wait, board the car or fetch a crate.";
-        public override string ModVersion => "0.55.7";
+        public override string ModVersion => "0.55.8";
         public override JaLoader.Common.WhenToInit WhenToInitMod => JaLoader.Common.WhenToInit.InGame;
         public override bool UseAssets => true;
 
@@ -130,6 +130,8 @@ namespace UmamusumeCompanion
             AddSlider("ArmSpread", "Arm angle when standing (degrees)", 0, 30, 12, true);
             AddSlider("Posture", "How much to straighten her posture (%)", 0, 100, 60, true);
             RegisterDebugSettings();
+            LapCargoSave.Install();
+            AddKeybind("AcceptRun", GameText.Choose("Let Suzuka run ahead", "Отпустить Сузуку на пробежку"), KeyCode.Y);
             AddKeybind("FetchCrate", "Fetch the nearest roadside crate (while stopped)", KeyCode.J);
             AddKeybind("Outing", "Get out of the parked car or switch between waiting and following", KeyCode.G);
             // task 47: the new-game reset must hook the main menu's New Game, before any game scene
@@ -143,6 +145,8 @@ namespace UmamusumeCompanion
         {
             base.Update();
             UpdateWheel();
+            if (driver != null && (CharFeatures.Has("lap_cargo") || driver.HasLapCargo))
+                driver.UpdateLapPrompt(LapInputAllowed);
             bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             if (!ctrl && driver != null && Input.GetKeyDown(GetPrimaryKeybind("FetchCrate")))
                 JaLoader.Console.Log(ModID, driver.FetchKey());
@@ -150,6 +154,14 @@ namespace UmamusumeCompanion
             {
                 Doze.OnG();   // asleep: G wakes her first, her line goes before the outing remark
                 JaLoader.Console.Log(ModID, driver.OutingKey());
+            }
+            if (driver != null && CharFeatures.Has("road_run") && InPlayableScene() && active == null)
+            {
+                var events = UnityEngine.EventSystems.EventSystem.current;
+                var selected = events ? events.currentSelectedGameObject : null;
+                var input = selected ? selected.GetComponent<InputField>() : null;
+                var acceptKey = GetPrimaryKeybind("AcceptRun");
+                driver.RunOfferTick(acceptKey, !ctrl && (!input || !input.isFocused) && Input.GetKeyDown(acceptKey));
             }
             UpdateDebugShortcuts(ctrl);
         }

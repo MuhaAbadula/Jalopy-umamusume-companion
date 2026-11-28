@@ -713,6 +713,8 @@ namespace UmamusumeCompanion
             for (int i = 0; i < nb; i++) rests[d.Bones[i].Name] = Rot(d.Bones[i].Rest);
             restRot = rests;
             boneByName = tByName;
+            legL = MakeLeg("L");
+            legR = MakeLeg("R");
             life = new Life(transform, mesh, Path.Combine(assetsDir, "face.txt"), tByName, rests, d.Shapes);
             if (hipLink != null)
                 gestures = new Gestures(Path.Combine(assetsDir, "anims"), hipLink.Girl, rests[hipLink.Girl.name], tByName, rests) { Up = transform };
@@ -815,6 +817,7 @@ namespace UmamusumeCompanion
 
         void OnDestroy()
         {
+            if (lapTarget) Destroy(lapTarget.gameObject);
             EndFetch();
             Camera.onPreCull -= OnAnyPreCull;
             Camera.onPreRender -= BeforeEyeRender;
@@ -937,9 +940,15 @@ namespace UmamusumeCompanion
 
         void OnAnyPreCull(Camera cam)
         {
-            if (Time.frameCount == lastFrame || girlRoot == null) return;
-            lastFrame = Time.frameCount;
-            Pose();
+            if (girlRoot == null) return;
+            if (Time.frameCount != lastFrame)
+            {
+                lastFrame = Time.frameCount;
+                Pose();
+            }
+            // The native exit tween can move the skeleton between cameras in one frame.
+            if (roadRun == RunPhase.Leaving && outState == Out.Exiting && hipLink != null && runPath.Count > 0)
+                hipLink.Girl.position += Flat(RunExitHips() - hipLink.Girl.position);
         }
 
         bool InCar()
@@ -1029,7 +1038,10 @@ namespace UmamusumeCompanion
                 if (walkW > 0f) gestures.ApplyWalk(walkPhase, Mathf.SmoothStep(0f, 1f, walkW), NewWalk ? WalkFrame() : gf, false, holdR);
             }
             MornFeet(inCar);   // task 14: morning hips/feet from the floor, not from the seated uncle
-            MorningWalk.CenterWalkingPose(this, inCar);
+            if ((roadRun == RunPhase.Leaving && outState != Out.Exiting) || roadRun == RunPhase.Running ||
+                roadRun == RunPhase.Waiting || roadRun == RunPhase.AtMotel)
+                CenterOverController();
+            else MorningWalk.CenterWalkingPose(this, inCar);
             WalkIK(Time.deltaTime);
             LearnHipHeight(inCar);
             if (gestures != null)
@@ -1047,6 +1059,7 @@ namespace UmamusumeCompanion
             if (snackStarted >= 0f) life.PoseSnack(Time.time - snackStarted, snackProp);
             PoseCrateHands();
             PoseExpHands();   // task 87
+            PoseLapCargo(inCar);
 
             foreach (var p in partials)
                 p.Bone.rotation = Quaternion.Slerp(p.Base.rotation * p.RelBase, p.Full.rotation * p.RelFull, p.Weight);
@@ -1107,11 +1120,13 @@ namespace UmamusumeCompanion
 
         void LateUpdate()
         {
+            PoseRunExit();
             if (life != null) life.PatCursor();
         }
 
         void Update()
         {
+            RestoreLapWhenReady();
             UpdateFollow();
             UpdateOuting();
             ShopReceipt();

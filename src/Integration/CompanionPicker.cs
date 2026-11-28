@@ -259,15 +259,18 @@ namespace UmamusumeCompanion
             {
                 switch (feature.Trim())
                 {
-                    case "experiments": return GameText.Choose("Experiments with potions and fuel additives", "Эксперименты с зельями и присадками");
-                    case "fortune": return GameText.Choose("Reads your fortune each morning", "Гадание по утрам");
-                    case "shopping": return GameText.Choose("Picks up supplies in town", "Покупки к выезду из города");
-                    case "pranks": return GameText.Choose("Pranks and radio tricks", "Розыгрыши и проделки с радио");
-                    case "boot_snack": return GameText.Choose("Looks for snacks in the boot", "Перекусы из багажника");
+                    case "experiments": return GameText.Choose("A potion for you, a new brew for the engine.", "Водителю зелье, мотору — новую присадку.");
+                    case "fortune": return GameText.Choose("At dawn she reads the day’s fortune.", "Поутру гадает, что сулит дорога.");
+                    case "trust": return GameText.Choose("Give her a few quiet miles. Trust takes time.", "Дорога длинная. Успеет и довериться.");
+                    case "shopping": return GameText.Choose("One last errand in town. The car needs oil.", "Ещё минутку! Она за маслом для «Лайки».");
+                    case "pranks": return GameText.Choose("If the radio acts bewitched, watch her smile.", "Радио чудит, а рядом хихикает ведьма.");
+                    case "boot_snack": return GameText.Choose("Sausages in the boot seldom last the trip.", "Сосиски в багажнике до границы не доедут.");
+                    case "lap_cargo": return GameText.Choose("Boot full? There’s still room on her lap.", "Тесно в багажнике? На коленях ещё есть место.");
+                    case "road_run": return GameText.Choose("Pull over and she’ll want to race the wind.", "Дай ей пробежаться, пока «Лайка» отдыхает.");
                     case "souvenirs": souvenirs = true; break;
                 }
             }
-            return souvenirs ? GameText.Choose("Collects souvenirs for the dashboard", "Сувениры на приборной панели") : "";
+            return souvenirs ? GameText.Choose("Little keepsakes ride along on the dashboard.", "На панели едут сувениры из дальних мест.") : "";
         }
 
         void Select(int index)

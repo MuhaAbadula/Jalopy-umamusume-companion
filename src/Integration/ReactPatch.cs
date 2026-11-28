@@ -34,6 +34,7 @@ namespace UmamusumeCompanion
             if (fail != null) h.Patch(fail, postfix: new HarmonyMethod(typeof(ReactPatch), nameof(EngineFail)));
             var strike = AccessTools.Method(typeof(RainLightningC), "Strike");
             if (strike != null) h.Patch(strike, postfix: new HarmonyMethod(typeof(ReactPatch), nameof(Thunder)));
+            CompanionDriver.PatchSoloTrip(h);
             applied = true;
         }
 

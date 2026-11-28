@@ -49,3 +49,5 @@ news_uma_fuku_room=Another good-luck charm for Fuku. I wonder which one means th
 news_uma_sweep_camp=Camp is lovely for early runs while the track's clear.
 news_uma_sweep_shuka=I'd like to watch Sweep come out of that last turn again.
 news_uma_sweep_takarazuka=I'd like to watch that finish. It's hard to tell from the commentator's voice how far apart they were.
+
+run_crate=There's a crate here. I'll wait beside it.
