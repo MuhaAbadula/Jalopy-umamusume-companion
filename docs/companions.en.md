@@ -2,7 +2,7 @@
 
 English · [Русский](companions.md)
 
-The mod includes Agnes Tachyon, Matikanefukukitaru, Narita Taishin, Nice Nature, Sweep Tosho, Oguri Cap, Special Week, and Silence Suzuka. Each companion’s dialogue is in her folder under `models/`.
+The mod includes Agnes Tachyon, Matikanefukukitaru, Narita Taishin, Nice Nature, Sweep Tosho, Oguri Cap, Special Week, Silence Suzuka, and Gold Ship. Each companion’s dialogue is in her folder under `models/`.
 
 ## Nice Nature
 
@@ -73,3 +73,9 @@ When Spe sends her mother a photo of her racewear, her mother calls in tears. Sp
 Suzuka misses the open fields of her childhood. She likes the view ahead of the pack and can still see places she ran when she closes her eyes at night. In her character story (episodes 1–4), she tries holding back, then asks the trainer to come with her when she explains why she wants to lead from the start. Her Japanese voice is Marika Kono. See character 1002, voice lines 91001, 91007 and 91011. [Cygames profile](https://umamusume.jp/character/silencesuzuka) · [Main Story, chapter 5](https://umamusume.jp/contents/game/mainstory/part1/)
 
 In Jalopy she asks for a ride to Istanbul. On a training run she always has to turn back. This driver will get up tomorrow and keep going, and she wants to see where the road leads. She asks the driver to point out anything worth seeing on the left. By Istanbul, waiting for the key to turn feels familiar: she leans forward the same way just before a race. If the driver turns back early, she still wants to be first out on the track when she gets home.
+
+## Gold Ship
+
+Gold Ship can play both sides of a conversation, but she wants someone there to hear it. When McQueen turns down her invitation to join a band, she wonders whether a different instrument might change her mind. When Rice takes her story about candyfloss clouds seriously, Gold Ship worries about what to say next. She can also tell her trainer plainly how much she enjoyed their time together. See character 1007, lines 91001, 91018, 90014 and 93000 in `character_system_text`. [Cygames profile](https://umamusume.jp/character/goldship/)
+
+In Jalopy she pitches a show from the garage in Berlin to Istanbul. The driver is her entire audience. When you're both in the car with the radio on, Gold Ship has 32 two-part sketches to tell. The first sketch can start straight away. Each new one needs another four to six minutes of driving with the radio on. Parking pauses the timer. Up to sixteen sketches become available on the way to Istanbul, and more unlock on the way home. Switch it off during a show and she signs off early. In Istanbul she gives the driver the mic and takes a turn as the listener. Turn back early and she'll invent a different ending on the spot.

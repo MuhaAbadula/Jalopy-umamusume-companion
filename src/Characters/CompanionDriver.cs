@@ -720,12 +720,19 @@ namespace UmamusumeCompanion
                 gestures = new Gestures(Path.Combine(assetsDir, "anims"), hipLink.Girl, rests[hipLink.Girl.name], tByName, rests) { Up = transform };
             remarks = new Remarks(assetsDir);
             if (remarks.Count > 0)
-                life.Say = key =>
+            {
+                life.BroadcastSay = (key, finished) =>
                 {
                     string text = remarks.Pick(key);
-                    if (text == null) Debug.Log("[Umamusume companion] remark skipped: no line for " + key + " in this language");
-                    else StartCoroutine(remarks.Say(GetComponent<UncleLogicC>(), text));
+                    if (text == null)
+                    {
+                        Debug.Log("[Umamusume companion] remark skipped: no line for " + key + " in this language");
+                        if (finished != null) finished(false);
+                    }
+                    else StartCoroutine(remarks.Say(GetComponent<UncleLogicC>(), text, finished));
                 };
+                life.Say = key => life.BroadcastSay(key, null);
+            }
             life.CanSay = () => remarks.CanSay(GetComponent<UncleLogicC>());
             life.HasLine = k => remarks.All(k) != null;   // task 52: news_<id> lines
             life.RemarkBusy = () => remarks.Busy;
@@ -817,6 +824,7 @@ namespace UmamusumeCompanion
 
         void OnDestroy()
         {
+            BroadcastProgress.Flush();
             if (lapTarget) Destroy(lapTarget.gameObject);
             EndFetch();
             Camera.onPreCull -= OnAnyPreCull;

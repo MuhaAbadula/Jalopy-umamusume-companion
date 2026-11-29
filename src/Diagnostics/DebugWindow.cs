@@ -17,6 +17,7 @@ namespace UmamusumeCompanion
         float buttonWidth;
         bool details;
         float noticeUntil;
+        int broadcastPreviewEpisode = 1;
 
         Func<bool> roadsideAvailable;
         Action closeRoadside;
@@ -129,6 +130,16 @@ namespace UmamusumeCompanion
             Row(B("Lean on the open window", "Облокотиться на открытое окно", () => D(d => { d.ToggleLean(); return GameText.Choose("Window must be open", "Окно должно быть открыто"); })),
                 B("Doze / wake up", "Усыпить / разбудить", () => D(d => d.DozeKey())));
 
+            if (CharFeatures.Has("broadcast"))
+            {
+                Heading("Gold Ship’s show", "Передача Голд Шип");
+                GUILayout.Label(BroadcastPreviewSelection());
+                string progress = BroadcastProgress.DebugStatus;
+                if (progress.Length > 0) GUILayout.Label(progress);
+                Row(B("Previous episode", "Предыдущий выпуск", () => StepBroadcastPreview(-1)),
+                    B("Next episode", "Следующий выпуск", () => StepBroadcastPreview(1)));
+                Row(B("Play episode", "Проиграть выпуск", PlayBroadcastPreview, true));
+            }
             if (CharFeatures.Has("road_run"))
                 Row(B("Teleport to Suzuka’s run", "К месту пробежки Сузуки", () => ToSuzukaRun(false), true),
                     B("Test reverse run", "Тест забега назад", () => ToSuzukaRun(true), true));
@@ -178,6 +189,22 @@ namespace UmamusumeCompanion
                 if (Souvenirs.Here) Row(B("Queue all six", "Поставить все шесть по очереди", Souvenirs.DebugQueueAll));
             }
         }
+
+        string BroadcastPreviewSelection()
+        {
+            string number = broadcastPreviewEpisode.ToString();
+            return GameText.Choose("Episode " + number + " of " + BroadcastProgress.EpisodeCount,
+                "Выпуск " + number + " из " + BroadcastProgress.EpisodeCount);
+        }
+
+        string StepBroadcastPreview(int delta)
+        {
+            int count = BroadcastProgress.EpisodeCount;
+            broadcastPreviewEpisode = (broadcastPreviewEpisode - 1 + delta + count) % count + 1;
+            return BroadcastPreviewSelection();
+        }
+
+        string PlayBroadcastPreview() => Life.Current != null ? Life.Current.DebugPlayBroadcast(broadcastPreviewEpisode) : Missing();
 
         static string Missing() { return GameText.Choose("Companion unavailable", "Спутница недоступна"); }
 

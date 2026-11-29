@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -64,7 +65,7 @@ namespace UmamusumeCompanion
             if (!bags.TryGetValue(key, out bag) || bag.Count == 0)
             {
                 bag = new List<string>(l);
-                for (int i = bag.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); var t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
+                for (int i = bag.Count - 1; i > 0; i--) { int j = UnityEngine.Random.Range(0, i + 1); var t = bag[i]; bag[i] = bag[j]; bag[j] = t; }
                 string prev;
                 if (last.TryGetValue(key, out prev) && bag.Count > 1 && bag[bag.Count - 1] == prev) { bag[bag.Count - 1] = bag[0]; bag[0] = prev; }
                 bags[key] = bag;
@@ -85,13 +86,16 @@ namespace UmamusumeCompanion
             return label != null && string.IsNullOrEmpty(label.text);
         }
 
-        public IEnumerator Say(UncleLogicC u, string text)
+        public IEnumerator Say(UncleLogicC u, string text) { return Say(u, text, null); }
+
+        internal IEnumerator Say(UncleLogicC u, string text, Action<bool> finished)
         {
-            if (Busy || u == null || string.IsNullOrEmpty(text)) { Skip("busy or no text"); yield break; }
-            if (Doze.Muted || CompanionDriver.RunningAlone(u)) { Skip("unavailable"); yield break; }
+            if (Busy || u == null || string.IsNullOrEmpty(text)) { Skip("busy or no text"); finished?.Invoke(false); yield break; }
+            if (Doze.Muted || CompanionDriver.RunningAlone(u)) { Skip("unavailable"); finished?.Invoke(false); yield break; }
             if (u.isTalking || u.restrictTalk || u.uncleAtHome || u.director == null || u.dialogueHolder == null)
             {
                 Skip("game state: talking=" + u.isTalking + " restrictTalk=" + u.restrictTalk + " atHome=" + u.uncleAtHome);
+                finished?.Invoke(false);
                 yield break;
             }
             var label = u.dialogueHolder.GetComponent<UILabel>();
@@ -101,6 +105,7 @@ namespace UmamusumeCompanion
             if (label == null || ds == null || dir == null || !string.IsNullOrEmpty(label.text))
             {
                 Skip("bubble in use: \"" + (label != null ? label.text : "?") + "\"");
+                finished?.Invoke(false);
                 yield break;
             }
 
@@ -112,19 +117,29 @@ namespace UmamusumeCompanion
             u.AudioSpeech();
             if (an != null) an.SetBool("talking", true);
             float t = 0f;
+            float typingLimit = finished != null ? 8f + text.Length * Mathf.Max(0.2f, 2f * ds.letterPause) : 8f;
+            bool OwnsBubble() => !u.isTalking && (finished == null || (ds.target == u.gameObject && ds.word == text));
             var drag = Camera.main != null ? Camera.main.GetComponent<DragRigidbodyC>() : null;
-            while (!u.textFinished && t < 8f && !u.isTalking)
+            while (!u.textFinished && t < typingLimit && OwnsBubble())
             {
                 if (drag != null) drag.inputRestrict = false;   // the typewriter locks picking things up; ours must not
                 t += Time.deltaTime;
                 yield return null;
             }
-            if (u.isTalking) { SpeakingText = null; yield break; } // the game took the bubble over
+            if (!OwnsBubble()) // the game took the bubble over
+            {
+                if (!u.isTalking && an != null) an.SetBool("talking", false);
+                SpeakingText = null;
+                finished?.Invoke(false);
+                yield break;
+            }
+            bool typed = u.textFinished;
             if (an != null) an.SetBool("talking", false);
             u.StartCoroutine("StopInputRestrict");             // the typewriter blocks picking things up while it types
             float hold = 1.8f + text.Length * 0.03f;
-            for (t = 0f; t < hold && !u.isTalking; t += Time.deltaTime) yield return null;
-            if (!u.isTalking) // the game's own lines set isTalking; ours never do
+            for (t = 0f; t < hold && OwnsBubble(); t += Time.deltaTime) yield return null;
+            bool stillOwnsBubble = OwnsBubble();
+            if (stillOwnsBubble)
             {
                 label.text = string.Empty;
                 if (ds._nameHolder != null)
@@ -135,6 +150,7 @@ namespace UmamusumeCompanion
                 dir.BubbleOff();
             }
             SpeakingText = null;
+            finished?.Invoke(typed && stillOwnsBubble);
         }
     }
 }

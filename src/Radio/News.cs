@@ -57,6 +57,9 @@ namespace UmamusumeCompanion
         /// <summary>A bulletin is on the air (radio on): she looks at the radio and does not bob.</summary>
         public static bool OnAir { get { return busy && playing && owner != null && car != null && car.radioOn; } }
 
+        // Keep the companion's broadcasts out of the gaps and loading time of a real bulletin.
+        internal static bool BulletinInProgress { get { return busy && owner != null && car != null && car.radioOn; } }
+
         static float GapSec { get { return Mathf.Max(1f, GapMinutes) * 60f; } }
 
         static void Log(string s) { Debug.Log("[Umamusume companion] News: " + s); }

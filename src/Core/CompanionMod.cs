@@ -18,7 +18,7 @@ namespace UmamusumeCompanion
         public override string ModName => "Umamusume companion";
         public override string ModAuthor => "Osobl";
         public override string ModDescription => "Travel with an Umamusume companion. Use the command wheel to ask her to follow, wait, board the car or fetch a crate.";
-        public override string ModVersion => "0.55.8";
+        public override string ModVersion => "0.55.9";
         public override JaLoader.Common.WhenToInit WhenToInitMod => JaLoader.Common.WhenToInit.InGame;
         public override bool UseAssets => true;
 
@@ -139,6 +139,8 @@ namespace UmamusumeCompanion
             catch (Exception e) { JaLoader.Console.LogError(ModID, "Souvenir patch failed: " + e.Message); }
             try { News.Apply(); }   // task 52: heard news reset on a new game / return home
             catch (Exception e) { JaLoader.Console.LogError(ModID, "News patch failed: " + e.Message); }
+            try { BroadcastProgress.Apply(); }
+            catch (Exception e) { JaLoader.Console.LogError(ModID, "Broadcast patch failed: " + e.Message); }
         }
 
         public override void Update()
@@ -305,7 +307,7 @@ namespace UmamusumeCompanion
             }
             list.Sort(StringComparer.OrdinalIgnoreCase);
             // JaLoader stores indices. Append later additions in their original release order.
-            foreach (string id in new[] { "oguricap", "specialweek", "silencesuzuka" })
+            foreach (string id in new[] { "oguricap", "specialweek", "silencesuzuka", "goldship" })
             {
                 int index = list.FindIndex(name => string.Equals(name, id, StringComparison.OrdinalIgnoreCase));
                 if (index < 0) continue;

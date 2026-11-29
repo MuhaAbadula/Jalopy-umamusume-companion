@@ -547,7 +547,7 @@ namespace UmamusumeCompanion
                 if (radio == null) radio = UnityEngine.Object.FindObjectOfType<RadioFreqLogicC>();
                 if (windowOpen && windowOpenedAt < 0f) windowOpenedAt = Time.time;
                 if (!windowOpen) windowOpenedAt = -1f;
-                // the player switched off the radio she had just put on: a sulky face
+                // The driver switched off the radio she had just turned on.
                 if (radioWasOn && !radioOn && sheTurnedRadio && Time.time - radioOnAt < 90f)
                 {
                     React("annoyed", 2f, null, 0f);
@@ -722,6 +722,7 @@ namespace UmamusumeCompanion
             if (!Enabled)
             {
                 CancelFruit();
+                ResetBroadcast();
                 if (Doze.Phase != DozePhase.Awake) { Doze.Phase = DozePhase.Awake; LidsTarget = 0f; dozeG = false; }
                 curLookW = 0f;
                 TailAmp = TailLift = 0f;
@@ -855,6 +856,7 @@ namespace UmamusumeCompanion
             PrankStep(dt, now, inCar, slp, talking, reacting);
             SouvenirStep(now, inCar, slp, talking, reacting);   // task 47
             BootLayer(now);
+            if (BroadcastHere) BroadcastStep(now, dt, inCar, slp);
             if (now < emoteUntil && emoteFace != null) Face.Want(emoteFace, emoteW, 0.2f);
 
             BobStep(dt, now, inCar && radioOn && !slp, talking, reacting);
@@ -1258,6 +1260,7 @@ namespace UmamusumeCompanion
         bool CanRadio()
         {
             if (radio == null || radioOn || car == null) return false;
+            if (BroadcastHere && (car.radioOn || playerCtl == null || !playerCtl.isSat)) return false;
             // at full volume the game makes her complain about the noise right after: don't
             var vol = radio.radioVolume != null ? radio.radioVolume.GetComponent<RadioVolLogicC>() : null;
             return vol == null || vol.volumeSetting != 0;
@@ -1271,10 +1274,13 @@ namespace UmamusumeCompanion
                 {
                     case "radio_on":
                         if (!CanRadio()) break;
-                        Pending(name, now);
+                        if (!BroadcastHere) Pending(name, now);
                         radio.StartCoroutine(radio.Trigger()); // same as the player's click: battery check, knob, sound
-                        sheTurnedRadio = true;
-                        radioOnAt = now;
+                        if (!BroadcastHere)
+                        {
+                            sheTurnedRadio = true;
+                            radioOnAt = now;
+                        }
                         nextRadioOk = now + Random.Range(300f, 600f);
                         break;
                     case "window_open":

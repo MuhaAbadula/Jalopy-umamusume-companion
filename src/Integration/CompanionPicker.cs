@@ -267,6 +267,7 @@ namespace UmamusumeCompanion
                     case "boot_snack": return GameText.Choose("Sausages in the boot seldom last the trip.", "Сосиски в багажнике до границы не доедут.");
                     case "lap_cargo": return GameText.Choose("Boot full? There’s still room on her lap.", "Тесно в багажнике? На коленях ещё есть место.");
                     case "road_run": return GameText.Choose("Pull over and she’ll want to race the wind.", "Дай ей пробежаться, пока «Лайка» отдыхает.");
+                    case "broadcast": return GameText.Choose("Switch on the radio for Gold Ship’s show.", "Включи радио, и Голд Шип начнёт передачу.");
                     case "souvenirs": souvenirs = true; break;
                 }
             }

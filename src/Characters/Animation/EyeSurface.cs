@@ -37,6 +37,9 @@ namespace UmamusumeCompanion
         public static Material Apply(CharPack pack, Mesh mesh, ref Material[] materials)
         {
             int face = pack.SubMeshes.FindIndex(s => s.Material.StartsWith("mtl_chr") && s.Material.EndsWith("_face.001"));
+            // Some PMX exports keep the eyelids and whites in the unsuffixed face material.
+            if (face < 0)
+                face = pack.SubMeshes.FindIndex(s => s.Material.StartsWith("mtl_chr") && s.Material.EndsWith("_face"));
             int eye = pack.SubMeshes.FindIndex(s => s.Material.StartsWith("mtl_chr") && s.Material.EndsWith("_eye"));
             if (face < 0 || eye < 0) return null;
             var whites = new List<int>();

@@ -1,0 +1,7 @@
+name=Голд Шип
+name_en=Gold Ship
+name_acc=Голд Шип
+height_m=1.70
+body_scale=1.097
+voice_pitch=1.0
+features=souvenirs,broadcast
